@@ -357,22 +357,26 @@ class SPI:
 
     def readbytes(self, length, max_speed_hz=0, bits_per_word=0, delay=0):
         """Perform half-duplex SPI read as a binary string"""
-        receive_buffer = create_string_buffer(length)
-        spi_ioc_transfer = struct.pack(
-            SPI._IOC_TRANSFER_FORMAT,
-            0,
-            addressof(receive_buffer),
-            length,
-            max_speed_hz,
-            delay,
-            bits_per_word,
-            0,
-            0,
-            0,
-            0,
-        )
-        ioctl(self.handle, SPI._IOC_MESSAGE, spi_ioc_transfer)
-        return string_at(receive_buffer, length)
+        receive_data = b""
+        for start in range(0, length, self.chunk_size):
+            chunk_length = min(self.chunk_size, length - start)
+            receive_buffer = create_string_buffer(chunk_length)
+            spi_ioc_transfer = struct.pack(
+                SPI._IOC_TRANSFER_FORMAT,
+                0,
+                addressof(receive_buffer),
+                chunk_length,
+                max_speed_hz,
+                delay,
+                bits_per_word,
+                0,
+                0,
+                0,
+                0,
+            )
+            ioctl(self.handle, SPI._IOC_MESSAGE, spi_ioc_transfer)
+            receive_data += string_at(receive_buffer, chunk_length)
+        return receive_data
 
     def transfer(self, data, max_speed_hz=0, bits_per_word=0, delay=0):
         """Perform full-duplex SPI transfer"""
